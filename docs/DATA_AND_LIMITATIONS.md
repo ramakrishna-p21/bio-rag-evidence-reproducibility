@@ -28,11 +28,24 @@ repository should not be read as a complete public replication package.
 
 ## Evaluation scope
 
-The final test generated 4,575 observations. Only the 1,830 confirmatory observations
-(305 questions × 2 representations × 3 repeats) were evaluated, under an approved amendment to the
-evaluation protocol. The closed-book baseline (915 observations) and the dense-retrieval,
-192-token-chunk and full-corpus arms (1,830 observations) were generated and preserved but not
-evaluated. They are deferred work. Nothing in the study's results describes them.
+The final test generated 4,575 observations. The 1,830 confirmatory observations
+(305 questions × 2 representations × 3 repeats) were evaluated under an approved amendment to the
+evaluation protocol; they are the confirmatory result. The closed-book baseline (915 observations)
+and the dense-retrieval, 192-token-chunk and full-corpus arms (1,830 observations) were evaluated
+afterwards, together with a reformulation study and an oversized-paragraph splitting intervention.
+These later analyses are exploratory and post hoc (see [EXTENSIONS.md](EXTENSIONS.md)). They share
+questions, papers, model and reviewer with the confirmatory study, were designed after the
+confirmatory results were known, and carry no multiplicity control. The splitting intervention was
+designed after the test-set failures were seen, and its changes are not isolated causal effects.
+Evidence-delivery review for the alternative configurations took place on different occasions and
+under two versions of the reviewer guidance, so differences between configurations may include
+review drift. The size of any such drift was not measured. Directional agreement across configurations is not equivalence.
+
+## AI-assisted review material
+
+Review packets and proposed labels for several judgment steps were prepared with AI assistance from
+masked material. They were advisory. The single researcher made and recorded every judgment that
+enters a result, and an advisory proposal is not an independent second rater.
 
 ## Custody exception
 
@@ -68,9 +81,14 @@ Approval files that were superseded during the work are kept privately and are n
 3. **Masked, not blinded.** Review packets hide representation names and are order-randomized, but
    extraction artifacts remain visible and can reveal the source form. A representation guess was
    recorded, and an aggregate Stage A summary was exposed to the reviewer after judgments were made.
-4. **Scope.** Only the confirmatory arm was evaluated (above).
+   In the first mechanism-review package a preparation error exposed representation labels in a trace file (the package was replaced);
+   the affected cases are disclosed with the results that use them.
+4. **Scope.** The confirmatory result covers one retrieval configuration. The later arms and
+   interventions are exploratory (see Evaluation scope) and share its questions, papers, model and
+   reviewer, so they are not independent replications.
 5. **Generator and corpus.** One open-weight generator (Qwen3-8B), one pinned prompt, 50 papers, two
-   representations, one PDF converter (Docling) and one search method in the confirmatory arm.
+   representations, one PDF converter (Docling) and, in the confirmatory arm, one search method.
+   The exploratory arms vary the chunk limit, retrieval method and scope under the same generator.
    Conclusions are conditional on these choices and are not claims about other models, parsers or
    corpora.
 6. **Repeats are replay checks.** Decoding was greedy, so the three repeats test computational

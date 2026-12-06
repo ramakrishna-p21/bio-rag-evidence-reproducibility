@@ -72,14 +72,15 @@ jobs:
       - run: python -m ruff format --check .
       - run: python -m ruff check .
       - name: Python tests (public checkout)
-        # Deselects exactly the readiness acceptance tests that need private research records
-        # (list and reasons in .github/ci_deselected_tests.txt); everything else runs.
+        # Readiness acceptance tests that read git-ignored private records skip themselves with the
+        # reason "needs the private research records". Those skips may come only from
+        # tests/test_readiness_production.py; any other skip for that reason fails the job. The
+        # complete readiness checks are run with the private records before each release.
         shell: bash
         run: |
-          grep -v '^#' .github/ci_deselected_tests.txt | sed 's/^/--deselect=/' > "$RUNNER_TEMP/deselect.args"
-          echo "Deselected test functions:"; grep -v '^#' .github/ci_deselected_tests.txt
-          python -m pytest -q -rs $(cat "$RUNNER_TEMP/deselect.args") 2>&1 | tee "$RUNNER_TEMP/pytest.out"
-          grep -q ' 22 deselected' "$RUNNER_TEMP/pytest.out" || { echo "expected exactly 22 deselected tests"; exit 1; }
+          python -m pytest -q -rs 2>&1 | tee "$RUNNER_TEMP/pytest.out"
+          stray=$(grep 'needs the private research records' "$RUNNER_TEMP/pytest.out" | grep -v 'tests/test_readiness_production.py' || true)
+          [ -z "$stray" ] || { echo "private-record skips outside the readiness tests:"; echo "$stray"; exit 1; }
       - name: R testthat suite
         working-directory: analysis
         env:
@@ -94,7 +95,7 @@ jobs:
           python - <<'EOF'
           import os, re, sys
           bad = []
-          for f in ("README.md", "docs/REPRODUCING.md", "docs/DATA_AND_LIMITATIONS.md", "figures/README.md"):
+          for f in ("README.md", "docs/REPRODUCING.md", "docs/EXTENSIONS.md", "docs/DATA_AND_LIMITATIONS.md", "figures/README.md"):
               text = open(f, encoding="utf-8").read()
               targets = re.findall(r"\]\(([^)]+)\)", text) + re.findall(r'src="([^"]+)"', text)
               for t in targets:
@@ -109,7 +110,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/cff"
           "$RUNNER_TEMP/cff/bin/python" -m pip install -q cffconvert
           "$RUNNER_TEMP/cff/bin/cffconvert" --validate -i CITATION.cff
-      - name: Figure scripts parse and the wrapper is valid shell
+      - name: Figure scripts parse and shell scripts are valid
         run: |
-          Rscript -e 'for (f in list.files("figures/scripts", pattern = "[.]R$", full.names = TRUE)) invisible(parse(f))'
-          bash -n figures/make_figures.sh
+          Rscript -e 'for (f in c(list.files("figures/scripts", pattern = "[.]R$", full.names = TRUE), "extensions/item_exclusion_sensitivity.R")) invisible(parse(f))'
+          for f in figures/make_figures.sh extensions/*.sh; do bash -n "$f"; done

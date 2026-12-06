@@ -100,7 +100,7 @@ test_that("coprimary CR2 values agree with the independent matrix reference", {
   expect_equal(cell_num(t$holm_p), stats::p.adjust(p, "holm"), tolerance = 1e-15)
 })
 
-test_that("bootstrap interval in the table is the pinned Pass 2 computation", {
+test_that("bootstrap interval in the table is the pinned bootstrap computation", {
   r <- run_fixture_results()
   t <- parse_csv_bytes(r$files[["coprimary_results.csv"]])
   a <- fixture_args()

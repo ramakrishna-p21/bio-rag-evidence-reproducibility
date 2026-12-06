@@ -194,11 +194,15 @@ def test_a_tampered_published_score_is_refused_not_overwritten(tmp_path, monkeyp
     evaluator, ctx, root = _setup(tmp_path, monkeypatch)
     with final_test_scope():
         evaluator.evaluate(ctx)
-    victim = next(p for p in root.rglob("*") if p.is_file() and "stage_c_score" in str(p)
-                  and p.suffix == ".json")  # fmt: skip
+    # Directory order is filesystem-dependent and not every score file holds the tampered value, so
+    # choose deterministically among the files that do.
+    victims = sorted(p for p in root.rglob("*") if p.is_file() and "stage_c_score" in str(p)
+                     and p.suffix == ".json" and b'"correct"' in p.read_bytes())  # fmt: skip
+    assert victims
+    victim = victims[0]
     victim.chmod(0o644)
     original = victim.read_bytes()
-    victim.write_bytes(original.replace(b'"correct"', b'"incorrect"', 1) or original + b" ")
+    victim.write_bytes(original.replace(b'"correct"', b'"incorrect"', 1))
     tampered = victim.read_bytes()
     assert tampered != original
     with final_test_scope(), pytest.raises(Exception):  # noqa: B017 - any refusal is correct

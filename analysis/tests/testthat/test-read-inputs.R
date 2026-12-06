@@ -184,8 +184,16 @@ test_that("an official origin needs live Python verification, not a cited local 
 
 test_that("Python preflight refuses qualification records before R accepts official origin", {
   project <- normalizePath(file.path(r_dir, ".."))
-  python <- file.path(project, "..", ".venv", "bin", "python")
-  skip_if_not(file.exists(python))
+  # A Python that has the project installed: BIORAG_PYTHON, the checkout's .venv, then the PATH.
+  candidates <- c(Sys.getenv("BIORAG_PYTHON"), file.path(project, "..", ".venv", "bin", "python"),
+                  Sys.which(c("python3", "python")))
+  has_project <- function(p) {
+    nzchar(p) && file.exists(p) &&
+      identical(suppressWarnings(system2(p, c("-c", shQuote("import biorag_repro")), stdout = FALSE, stderr = FALSE)), 0L)
+  }
+  usable <- Filter(has_project, candidates)
+  skip_if(length(usable) == 0, "no Python with biorag_repro installed")
+  python <- usable[[1]]
   root <- tempfile("nonofficial-batch-")
   dir.create(root)
   batch <- file.path(root, "runs", "batch")
