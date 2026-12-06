@@ -16,10 +16,18 @@ from biorag_repro.readiness.gather import Gathered
 REPO = Path(__file__).resolve().parent.parent
 
 
+PRIVATE_RECORD = REPO / "docs/reports/g07_researcher_designation_evidence_2026_11_25.json"
+requires_private_records = pytest.mark.skipif(
+    not PRIVATE_RECORD.exists(),
+    reason="needs the private research records (git-ignored docs/reports and artifacts)",
+)
+
+
 def context():
     return system_context(REPO, REPO / "artifacts")
 
 
+@requires_private_records
 def test_g03_stays_pending_while_the_reviewed_source_identity_is_stale():
     ctx = context()
     source = Gathered("failed", "scientific_source_not_clean", "source")
@@ -32,6 +40,7 @@ def test_g03_stays_pending_while_the_reviewed_source_identity_is_stale():
     assert gathered.detail == "execution source has no verified G09 subject"
 
 
+@requires_private_records
 def test_g03_refuses_altered_production_identity(monkeypatch):
     ctx = context()
     original = production.read_regular
@@ -50,6 +59,7 @@ def test_g03_refuses_altered_production_identity(monkeypatch):
     assert production.production_freeze(ctx, evidence.scientific_source(ctx)).state == "failed"
 
 
+@requires_private_records
 def test_g04_original_archive_change_fails(monkeypatch):
     ctx = context()
     original = production.read_regular
@@ -78,6 +88,7 @@ def test_g04_missing_archive_has_no_subject(monkeypatch):
     assert out.state == "absent" and out.subject is None
 
 
+@requires_private_records
 def test_g05_missing_asset_fails(monkeypatch):
     ctx = context()
     real_hash = production.sha256_file
@@ -91,6 +102,7 @@ def test_g05_missing_asset_fails(monkeypatch):
     assert production.model_parser(ctx).state == "failed"
 
 
+@requires_private_records
 def test_g05_missing_asset_has_no_subject(monkeypatch):
     ctx = context()
     real_is_file = Path.is_file
@@ -105,6 +117,7 @@ def test_g05_missing_asset_has_no_subject(monkeypatch):
     assert out.state == "failed" and out.subject is None
 
 
+@requires_private_records
 def test_g07_wrong_host_fails_after_designation(monkeypatch):
     ctx = context()
     sources = {
@@ -208,6 +221,7 @@ def _source(identity=IDENTITY):
     )
 
 
+@requires_private_records
 def test_g07_accepts_retained_evidence_from_the_designated_host(tmp_path, monkeypatch):
     ctx = _colab(tmp_path, monkeypatch, _record())
     g = evidence.r_environment(ctx, _source())
@@ -240,6 +254,7 @@ def _altered_package():
     return subject
 
 
+@requires_private_records
 @pytest.mark.parametrize(
     ("label", "record", "reason"),
     [
@@ -292,6 +307,7 @@ def test_g07_rejects_altered_substituted_or_stale_evidence(
     assert g.reason == f"analysis_host_evidence_{reason}", label
 
 
+@requires_private_records
 def test_g07_evidence_needs_a_verified_source_identity(tmp_path, monkeypatch):
     ctx = _colab(tmp_path, monkeypatch, _record())
     assert evidence.r_environment(ctx).reason == "analysis_host_evidence_invalid"
@@ -299,12 +315,14 @@ def test_g07_evidence_needs_a_verified_source_identity(tmp_path, monkeypatch):
     assert evidence.r_environment(ctx, unverified).reason == "analysis_host_evidence_invalid"
 
 
+@requires_private_records
 def test_g07_evidence_cannot_be_exported_from_another_host(tmp_path, monkeypatch):
     ctx = _colab(tmp_path, monkeypatch, _record())
     with pytest.raises(ValueError):
         evidence.export_analysis_host_evidence(ctx, _source())
 
 
+@requires_private_records
 def test_retained_g07_evidence_does_not_stand_in_for_the_live_g06_check(tmp_path, monkeypatch):
     def no_inventory():
         raise RuntimeError("no live inventory")
@@ -315,6 +333,7 @@ def test_retained_g07_evidence_does_not_stand_in_for_the_live_g06_check(tmp_path
     assert (g.state, g.reason) == ("unavailable", "environment_inventory_unavailable")
 
 
+@requires_private_records
 def test_the_designated_host_exports_evidence_that_the_generation_host_accepts(
     tmp_path, monkeypatch
 ):
@@ -363,6 +382,7 @@ def _live_designated(tmp_path, monkeypatch, *, index=None, version=None):
     return evidence.r_environment(ctx, _source())
 
 
+@requires_private_records
 def test_g07_library_positions_are_diagnostic_and_not_identity(tmp_path, monkeypatch):
     first = _live_designated(tmp_path, monkeypatch, index="4")
     monkeypatch.undo()

@@ -41,9 +41,12 @@ experimental parser and is optional.
 ## 3. Tier 1: installation and synthetic validation
 
 ```bash
+# from the repository root, after the install above
+# /path/to/... are placeholders for local copies of the pinned snapshots (see section 2)
 python -m ruff check .
 python -m ruff format --check .
-BIORAG_QWEN_ROOT=... BIORAG_BGE_ROOT=... BIORAG_REQUIRE_R=1 python -m pytest -q -rs
+BIORAG_QWEN_ROOT=/path/to/qwen3-8b-tokenizer BIORAG_BGE_ROOT=/path/to/bge-base-en-v1.5 \
+  BIORAG_REQUIRE_R=1 python -m pytest -q -rs
 cd analysis
 Rscript -e 'renv::restore()'
 OPENBLAS_CORETYPE=HASWELL OPENBLAS_NUM_THREADS=1 \
@@ -58,21 +61,20 @@ model, and `BIORAG_REAL_DATA=<manifest>` reads local development artifacts.
 ### Public CI and complete private validation
 
 The repository's CI runs on a clean public checkout. Thirteen readiness acceptance test functions
-(22 test cases, listed in `.github/ci_deselected_tests.txt`) read private research records that are
-not in the repository: governance records under the git-ignored `docs/reports/` and local
-artifacts. In a clean clone they report that evidence is absent rather than exercising the gate,
-so CI deselects exactly those cases, prints the list, and fails if the number deselected is not 22.
-Everything else runs, including the Python lint, format and regression tests, the R statistical
-tests, and the documentation and citation checks.
+(22 test cases in `tests/test_readiness_production.py`) read private research records that are not
+in the repository: governance records under the git-ignored `docs/reports/` and local artifacts.
+Without them those cases skip with the reason "needs the private research records". CI accepts
+such skips only from that file and fails if any other test skips for that reason. Everything else
+runs, including lint, format, the Python regression tests, the R statistical tests, and the
+documentation and citation checks.
 
 This is a separation of validation environments, not a reduction in what the project validates.
-On the author's machine, with the private records present, the complete suite is run without any
-deselection (`python -m pytest -q`); those cases pass there. Outside readers do not have the
-records and can run only the public selection:
+In the author's original checkout, where the private records are present, those cases run and pass
+(27 of 27 in that file). A fresh clone or a linked worktree does not hold the records, so the cases
+are skipped there and `python -m pytest -q -rs` lists the skip reason.
 
-```bash
-python -m pytest -q $(grep -v '^#' .github/ci_deselected_tests.txt | sed 's/^/--deselect=/')
-```
+Tests of the research extensions use synthetic fixtures only and run everywhere. The extension
+programs themselves need private data; see [EXTENSIONS.md](EXTENSIONS.md).
 
 ### Revision-bound readiness checks
 
@@ -119,8 +121,11 @@ The header of `analysis/run_analysis.R` lists the arguments of each command.
 ## 5. Tiers 3 to 5
 
 **Figures (tier 3).** See [../figures/README.md](../figures/README.md). Set `FIG_PRIMARY` and
-`FIG_SECONDARY` to the two result directories and run `figures/make_figures.sh`. The scripts read only
-tables whose hashes match the run records.
+`FIG_SECONDARY` to the two result directories and run `./make_figures.sh` from `figures/`. It needs
+R 4.6.1, installs the 26 pinned plotting packages into its own library on first use (network access)
+and expects the Liberation Sans font. The scripts read only tables whose hashes match the run
+records. The figures of the extensions are drawn by the programs in `extensions/` with the system
+`python3`, `matplotlib` and `numpy` (see [EXTENSIONS.md](EXTENSIONS.md)).
 
 **Official analysis verification (tier 4).** The R analysis records the exact code revision it ran
 at, and the Python authorization checks require the approved clean revision. To verify an official
@@ -197,4 +202,46 @@ Custody for the final batch was recorded under an approved exception; see
 | `run_generation.py run` | A write-once batch directory: results, receipts, inputs, raw outputs, attempts, environment records |
 | `evaluate_final_test.py evaluate` | Published analysis table, handoff and build record, each with a SHA-256 |
 | `run_analysis.R run` | A run directory with `run_record.json`, result tables and an environment inventory |
-| `figures/make_figures.sh` | `FIG_OUT/figures/{pdf,svg,png}`, previews, `validation/` logs |
+| `figures/make_figures.sh` (run from `figures/`) | `FIG_OUT/figures/{pdf,svg,png}`, previews, `validation/` logs |
+
+## Consolidation checks
+
+The extension programs were consolidated into `extensions/` after their results were final. Names,
+paths and lint were changed; algorithms, parameters and estimands were not. To check this, programs
+that read only frozen inputs were run from the consolidated code into new directories and compared
+with the retained results:
+
+- Reformulation integration and summaries (`reformulation_integration.py`): all 11 output files
+  byte-identical to the retained ones.
+- Deferred-arm side-by-side tables (`alternative_configurations.py`): all five tables byte-identical.
+- Independent recomputations of the deferred correctness estimates, the splitting delivery
+  analysis, its diagnostics and the splitting correctness analysis: every check passed and each
+  report was identical to the retained one.
+- Per-configuration delivery analysis (`alternative_delivery_analysis.py`, three configurations):
+  every check passed. `statistics.json` differs from the retained file in exactly one line, a text
+  label naming the bootstrap routine (its former module name); no number differs.
+
+- Independent recomputation of the 192-token and dense delivery analyses
+  (`alternative_delivery_verify.py`): every check passed. The retained 192-token report was written
+  by an earlier version of the verifier that made 1,067 comparisons; the consolidated verifier
+  makes 1,153 (additional checks added later), and all pass. Its recorded statistics hash differs
+  because of the label line above.
+
+- Independent recomputation of the full-corpus delivery analysis (`alternative_delivery_verify.py
+  --set 3`, which also needs the frozen contexts and record root): 1,619 values compared, no
+  failures, same statistics hash as the retained file.
+- Splitting delivery (`splitting_delivery.py`, `gate`, `integrate`, `analyse`, `diagnose`, then
+  `splitting_delivery_verify.py`, run into a new directory): the gate re-validated the 445 stored
+  judgments with the official validator (126 checks passed) and the integration of the 610 rows
+  passed its 21 checks. The 13 analysis tables, the integrated table, the gate record
+  verification and the screening candidates were byte-identical to the retained files. The
+  independent verifier passed all 123 checks (816 values). As above, `statistics.json` differs
+  only in the bootstrap label line, and the integrated-table schema note differs only in wording.
+  The gate takes about 25 minutes.
+- Figure programs (nine, run into new directories): all internal checks passed. The plotted source
+  data are identical to the retained ones; only figure labels and caption prefixes differ, because
+  the figures were renamed from numbered to descriptive names.
+- `item_exclusion_sensitivity.R`: all four output files byte-identical to the retained ones. The R
+  test suite passes with the locked library.
+
+These checks used the author's private data and are not repeatable from this repository alone.
